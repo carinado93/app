@@ -5,6 +5,7 @@ import type { Weather } from '@/data/exercises';
 import type { ProgramProgress } from '@/data/programs';
 import type { TriggerEntry } from '@/data/triggers';
 import type { Lang } from '@/i18n';
+import { PREVIEW_AVAILABLE } from '@/lib/preview';
 import { initPurchases, onPremiumChange } from '@/lib/purchases';
 import { TEST_MODE } from '@/lib/test-mode';
 
@@ -28,6 +29,8 @@ type PersistedState = {
   language: Lang | null;
   /** Test builds only: Premium switched on without a purchase. */
   testPremium: boolean;
+  /** Test builds only: preview mode for videos (see lib/preview.ts). */
+  previewMode: boolean;
 };
 
 const EMPTY: PersistedState = {
@@ -41,6 +44,7 @@ const EMPTY: PersistedState = {
   activeProgram: null,
   language: null,
   testPremium: false,
+  previewMode: false,
 };
 
 export const todayKey = (d = new Date()) =>
@@ -88,12 +92,16 @@ type AppState = PersistedState & {
   setPremium: (value: boolean) => void;
   /** Test builds only: switch Premium on or off without buying. */
   setTestPremium: (value: boolean) => void;
+  /** Test builds only: preview mode for videos; always false in the public build. */
+  setPreviewMode: (value: boolean) => void;
 };
 
 const AppContext = createContext<AppState | null>(null);
 
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PersistedState>(EMPTY);
+  // Preview mode works on this throwaway copy: real check-ins and progress neither show nor change.
+  const [demo, setDemo] = useState<PersistedState>(EMPTY);
   const [loaded, setLoaded] = useState(false);
   const [purchased, setPremium] = useState(false);
 
@@ -104,6 +112,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         const saved = { ...EMPTY, ...JSON.parse(raw) };
         // Only English and German are offered; anything else asks again.
         if (saved.language !== 'en' && saved.language !== 'de') saved.language = null;
+        // Preview mode only lasts until the app is closed: it never starts by itself.
+        saved.previewMode = false;
         setState(saved);
       })
       .catch(() => {})
@@ -116,15 +126,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (loaded) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => {});
   }, [state, loaded]);
 
-  const update = useCallback((fn: (s: PersistedState) => PersistedState) => setState(fn), []);
+  const preview = PREVIEW_AVAILABLE && state.previewMode;
+
+  const update = useCallback(
+    (fn: (s: PersistedState) => PersistedState) => (preview ? setDemo(fn) : setState(fn)),
+    [preview],
+  );
 
   const value = useMemo<AppState>(() => {
     const today = todayKey();
+    const shown = preview ? demo : state;
     return {
-      ...state,
+      ...shown,
+      previewMode: preview,
       loaded,
-      isPremium: purchased || (TEST_MODE && state.testPremium),
-      todayWeather: state.checkIns.find((c) => c.date === today)?.weather,
+      // Preview shows the free app: no Premium content, no test switches.
+      isPremium: !preview && (purchased || (TEST_MODE && state.testPremium)),
+      todayWeather: shown.checkIns.find((c) => c.date === today)?.weather,
       checkIn: (weather) =>
         update((s) => ({
           ...s,
@@ -165,8 +183,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
       resetData: () => update((s) => ({ ...EMPTY, onboarded: s.onboarded, language: s.language })),
       setPremium,
       setTestPremium: (value) => update((s) => ({ ...s, testPremium: value })),
+      setPreviewMode: (value) => {
+        if (!PREVIEW_AVAILABLE) return;
+        // Every preview starts empty, in the person's language, past the onboarding.
+        setDemo({ ...EMPTY, onboarded: true, language: state.language });
+        setState((s) => ({ ...s, previewMode: value }));
+      },
     };
-  }, [state, loaded, purchased, update]);
+  }, [state, demo, preview, loaded, purchased, update]);
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
 }

@@ -19,7 +19,7 @@ function greeting() {
 }
 
 export default function Today() {
-  const { todayWeather, stepsDone, markStepDone, isPremium, activeProgram, programs } = useApp();
+  const { todayWeather, stepsDone, markStepDone, isPremium, activeProgram, programs, previewMode } = useApp();
   const t = useT();
   const content = useContent();
   const streak = gentleStreak(stepsDone);
@@ -30,9 +30,11 @@ export default function Today() {
     <Screen>
       <View style={styles.topRow}>
         <Eyebrow>{t(greeting())}</Eyebrow>
-        <Pressable onPress={() => router.push('/safety')} hitSlop={12}>
-          <Ionicons name="heart-circle-outline" size={26} color={Colors.lavender} />
-        </Pressable>
+        {!previewMode && (
+          <Pressable onPress={() => router.push('/safety')} hitSlop={12}>
+            <Ionicons name="heart-circle-outline" size={26} color={Colors.lavender} />
+          </Pressable>
+        )}
       </View>
       <Heading accent={t('all at once.')} size={38}>
         {t('Not')}
@@ -69,11 +71,15 @@ export default function Today() {
             markStepDone();
           }}
           isPremium={isPremium}
+          preview={previewMode}
         />
       )}
 
-      <Gap size={Spacing.lg} />
-      <ProgramCard activeProgram={activeProgram} programs={programs} />
+      {/* Preview mode (videos): no program structure, no progress numbers, no articles. */}
+      {!previewMode && (
+        <>
+          <Gap size={Spacing.lg} />
+          <ProgramCard activeProgram={activeProgram} programs={programs} />
 
       <Gap size={Spacing.lg} />
       <View style={styles.streakRow}>
@@ -88,8 +94,10 @@ export default function Today() {
       </View>
       <Text style={styles.streakNote}>{t('Missing one day never breaks your streak. Not all at once.')}</Text>
 
-      <Gap size={Spacing.lg} />
-      <LearnCard isPremium={isPremium} />
+          <Gap size={Spacing.lg} />
+          <LearnCard isPremium={isPremium} />
+        </>
+      )}
 
       <Gap size={Spacing.lg} />
       <Quote>{content.quotes[dayIndex() % content.quotes.length]}</Quote>
@@ -170,14 +178,26 @@ function TodayPlan({
   doneToday,
   onDone,
   isPremium,
+  preview,
 }: {
   weather: NonNullable<ReturnType<typeof useApp>['todayWeather']>;
   doneToday: boolean;
   onDone: () => void;
   isPremium: boolean;
+  /** Preview mode: a free exercise only, texts cut after their first line. */
+  preview: boolean;
 }) {
   const t = useT();
-  const plan = dailyPlan(weather, useContent());
+  const content = useContent();
+  const plan = dailyPlan(weather, content);
+  // Preview never shows Premium: a free exercise for this weather, else any free one.
+  const exercise =
+    preview && !plan.exercise.free
+      ? (content.exercises.find((e) => e.free && e.weather.includes(weather)) ??
+        content.exercises.find((e) => e.free) ??
+        plan.exercise)
+      : plan.exercise;
+  const lines = preview ? 1 : undefined;
   const info = WEATHER[weather];
 
   return (
@@ -191,7 +211,9 @@ function TodayPlan({
 
       <Card>
         <Eyebrow>{t('Your one small step')}</Eyebrow>
-        <Text style={styles.cardTitle}>{plan.step}</Text>
+        <Text style={styles.cardTitle} numberOfLines={lines}>
+          {plan.step}
+        </Text>
         <Gap />
         {doneToday ? (
           <View style={styles.doneRow}>
@@ -204,15 +226,15 @@ function TodayPlan({
       </Card>
       <Gap />
 
-      <Card onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: plan.exercise.id } })}>
+      <Card onPress={() => router.push({ pathname: '/exercise/[id]', params: { id: exercise.id } })}>
         <View style={styles.exerciseHeader}>
           <Eyebrow>{t('Exercise for {state}', { state: t(info.label).toLowerCase() })}</Eyebrow>
-          {!plan.exercise.free && !isPremium && <PremiumBadge />}
+          {!exercise.free && !isPremium && <PremiumBadge />}
         </View>
-        <Text style={styles.cardTitle}>{plan.exercise.title}</Text>
-        <Body>{plan.exercise.summary}</Body>
+        <Text style={styles.cardTitle}>{exercise.title}</Text>
+        <Body numberOfLines={lines}>{exercise.summary}</Body>
         <Gap size={Spacing.sm} />
-        <Text style={styles.meta}>{plan.exercise.minutes} min · {t('tap to start')}</Text>
+        <Text style={styles.meta}>{exercise.minutes} min · {t('tap to start')}</Text>
       </Card>
     </>
   );

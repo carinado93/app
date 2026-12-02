@@ -7,6 +7,7 @@ import { Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native
 import { Body, Button, Card, Eyebrow, Gap, Heading, Screen } from '@/components/ui';
 import { LINKS } from '@/constants/links';
 import { Colors, Fonts, Radius, Spacing } from '@/constants/theme';
+import { PREVIEW_AVAILABLE } from '@/lib/preview';
 import { restore } from '@/lib/purchases';
 import { TEST_MODE } from '@/lib/test-mode';
 import { remindersSupported, setDailyReminder } from '@/lib/reminders';
@@ -64,6 +65,25 @@ export default function Profile() {
                 thumbColor={Colors.white}
               />
             </View>
+            {PREVIEW_AVAILABLE && (
+              <View style={[styles.memberRow, { marginTop: Spacing.md }]}>
+                <View style={{ flex: 1 }}>
+                  <Text style={styles.testTitle}>{t('Preview mode')}</Text>
+                  <Text style={styles.testNote}>
+                    {t('For videos: only Today, the check-in and the start of an exercise, texts shortened, no real data. To end it, hold "Preview" in the corner for 3 seconds.')}
+                  </Text>
+                </View>
+                <Switch
+                  value={app.previewMode}
+                  onValueChange={(on) => {
+                    app.setPreviewMode(on);
+                    if (on) router.replace('/');
+                  }}
+                  trackColor={{ true: Colors.sage, false: Colors.creamDark }}
+                  thumbColor={Colors.white}
+                />
+              </View>
+            )}
           </Card>
           <Gap size={Spacing.lg} />
         </>

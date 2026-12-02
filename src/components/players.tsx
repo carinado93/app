@@ -19,7 +19,8 @@ import {
 } from '@/lib/voice';
 
 /** `sos`: opened from "I need calm now": Carina's SOS words instead of the intro, and it starts by itself. */
-type PlayerProps = { exercise: Exercise; onFinish: () => void; sos?: boolean };
+/** `preview`: preview mode for videos (lib/preview.ts): step texts cut after their first line. */
+type PlayerProps = { exercise: Exercise; onFinish: () => void; sos?: boolean; preview?: boolean };
 
 const vibrate = (style = Haptics.ImpactFeedbackStyle.Light) => {
   if (Platform.OS !== 'web') Haptics.impactAsync(style).catch(() => {});
@@ -247,7 +248,7 @@ export function GuidedPlayer(props: PlayerProps) {
 }
 
 /** Carina's recording as one piece with music: the step text follows her voice, nothing to tap. */
-function GuidedTrack({ exercise, onFinish, starts }: PlayerProps & { starts: number[] }) {
+function GuidedTrack({ exercise, onFinish, preview, starts }: PlayerProps & { starts: number[] }) {
   const t = useT();
   const voice = useVoice();
   const [running, setRunning] = useState(false);
@@ -285,7 +286,9 @@ function GuidedTrack({ exercise, onFinish, starts }: PlayerProps & { starts: num
       </Text>
       <Gap size={Spacing.sm} />
       <View style={styles.stepCard}>
-        <Text style={styles.stepText}>{running && step >= 0 ? exercise.steps[step] : exercise.summary}</Text>
+        <Text style={styles.stepText} numberOfLines={preview ? 1 : undefined}>
+          {running && step >= 0 ? exercise.steps[step] : exercise.summary}
+        </Text>
       </View>
       <Text style={styles.hint}>{t('Carina guides you through every step. You can put the phone down.')}</Text>
       <Gap size={Spacing.lg} />
@@ -302,7 +305,7 @@ function GuidedTrack({ exercise, onFinish, starts }: PlayerProps & { starts: num
 }
 
 /** Steps with Next; a Listen button when there is a recording that is not split into steps. */
-function GuidedSteps({ exercise, onFinish }: PlayerProps) {
+function GuidedSteps({ exercise, onFinish, preview }: PlayerProps) {
   const t = useT();
   const voice = useVoice();
   const code = EXERCISE_VOICE[exercise.id];
@@ -334,17 +337,22 @@ function GuidedSteps({ exercise, onFinish }: PlayerProps) {
       </Text>
       <Gap size={Spacing.sm} />
       <View style={styles.stepCard}>
-        <Text style={styles.stepText}>{exercise.steps[step]}</Text>
+        <Text style={styles.stepText} numberOfLines={preview ? 1 : undefined}>
+          {exercise.steps[step]}
+        </Text>
       </View>
       <Gap size={Spacing.lg} />
-      <Button
-        title={last ? t('Finish') : t('Next')}
-        onPress={() => {
-          vibrate();
-          if (last) onFinish();
-          else setStep(step + 1);
-        }}
-      />
+      {/* Preview shows only the first step. */}
+      {!preview && (
+        <Button
+          title={last ? t('Finish') : t('Next')}
+          onPress={() => {
+            vibrate();
+            if (last) onFinish();
+            else setStep(step + 1);
+          }}
+        />
+      )}
       {step > 0 && (
         <>
           <Gap size={Spacing.sm} />

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useKeepAwake } from 'expo-keep-awake';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { BreathPlayer, ButterflyPlayer, GuidedPlayer } from '@/components/players';
@@ -9,6 +9,7 @@ import { Body, Button, Card, Eyebrow, Gap, Heading, Screen } from '@/components/
 import { Colors, Fonts, Spacing } from '@/constants/theme';
 import { useT } from '@/i18n';
 import { useContent } from '@/i18n/content';
+import { PREVIEW_EXERCISE_SECONDS } from '@/lib/preview';
 import { EXERCISE_VOICE, stopAllSounds, useVoice } from '@/lib/voice';
 import { useApp } from '@/store/app-state';
 
@@ -22,15 +23,30 @@ export default function ExerciseScreen() {
   const { id, unlocked, sos } = useLocalSearchParams<{ id: string; unlocked?: string; sos?: string }>();
   const t = useT();
   const exercise = useContent().exercise(id);
-  const { isPremium } = useApp();
+  const { isPremium, previewMode } = useApp();
   const [finished, setFinished] = useState(false);
+  const [previewOver, setPreviewOver] = useState(false);
   const voice = useVoice();
   // The screen must not turn off mid-exercise: that would also stop Carina's voice.
   useKeepAwake();
   // Leaving the screen (back, another tab, the paywall) silences voice and music together.
   useFocusEffect(useCallback(() => stopAllSounds, []));
 
-  if (!exercise) {
+  // Preview mode (videos): only the start of a free exercise.
+  const previewBlocked = previewMode && !!exercise && !exercise.free;
+  useEffect(() => {
+    if (previewBlocked) router.replace('/');
+  }, [previewBlocked]);
+  useEffect(() => {
+    if (!previewMode) return;
+    const timer = setTimeout(() => {
+      stopAllSounds();
+      setPreviewOver(true);
+    }, PREVIEW_EXERCISE_SECONDS * 1000);
+    return () => clearTimeout(timer);
+  }, [previewMode]);
+
+  if (!exercise || previewBlocked) {
     return (
       <Screen>
         <Body>{t('Exercise not found.')}</Body>
@@ -41,16 +57,23 @@ export default function ExerciseScreen() {
   // Exercises inside a program day are always open.
   const locked = !exercise.free && !isPremium && unlocked !== '1';
   const Player = PLAYERS[exercise.kind];
+  const lines = previewMode ? 1 : undefined;
+  // Preview: only the first step, cut after its first line.
+  const shownSteps = previewMode ? exercise.steps.slice(0, 1) : exercise.steps;
 
   return (
     <Screen>
       <Eyebrow>{`${exercise.minutes} min${exercise.invisible ? ` · ${t('works in public')}` : ''}`}</Eyebrow>
       <Heading>{exercise.title}</Heading>
       <Gap size={Spacing.sm} />
-      <Body>{exercise.summary}</Body>
+      <Body numberOfLines={lines}>{exercise.summary}</Body>
       <Gap size={Spacing.lg} />
 
-      {locked ? (
+      {previewOver ? (
+        <Card style={{ alignItems: 'center' }}>
+          <Text style={styles.lockTitle}>{t('End of the preview')}</Text>
+        </Card>
+      ) : locked ? (
         <Card style={{ alignItems: 'center' }}>
           <Ionicons name="lock-closed-outline" size={32} color={Colors.lavender} />
           <Gap size={Spacing.sm} />
@@ -79,8 +102,8 @@ export default function ExerciseScreen() {
           {sos !== '1' && (exercise.kind !== 'guided' || voice.steps(EXERCISE_VOICE[exercise.id])) && (
             <View>
               <Eyebrow>{t('How it works')}</Eyebrow>
-              {exercise.steps.map((s, i) => (
-                <Text key={i} style={styles.step}>
+              {shownSteps.map((s, i) => (
+                <Text key={i} style={styles.step} numberOfLines={lines}>
                   {i + 1}. {s}
                 </Text>
               ))}
@@ -88,13 +111,17 @@ export default function ExerciseScreen() {
               <Gap />
             </View>
           )}
-          <Player exercise={exercise} sos={sos === '1'} onFinish={() => setFinished(true)} />
+          <Player exercise={exercise} sos={sos === '1'} preview={previewMode} onFinish={() => setFinished(true)} />
         </>
       )}
 
-      <Gap size={Spacing.xl} />
-      <Eyebrow>{t('Why it helps')}</Eyebrow>
-      <Body>{exercise.why}</Body>
+      {!previewMode && (
+        <>
+          <Gap size={Spacing.xl} />
+          <Eyebrow>{t('Why it helps')}</Eyebrow>
+          <Body>{exercise.why}</Body>
+        </>
+      )}
     </Screen>
   );
 }

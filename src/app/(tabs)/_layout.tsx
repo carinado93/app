@@ -17,7 +17,7 @@ function icon(name: IconName) {
 }
 
 export default function TabLayout() {
-  const { onboarded, language } = useApp();
+  const { onboarded, language, previewMode } = useApp();
   const t = useT();
   if (!language) return <Redirect href="/language" />;
   if (!onboarded) return <Redirect href="/onboarding" />;
@@ -33,6 +33,8 @@ export default function TabLayout() {
           borderTopColor: Colors.creamDark,
           // The web preview has no safe-area inset, so give the labels room.
           ...(Platform.OS === 'web' && { height: 64, paddingBottom: 8 }),
+          // Preview mode shows Today only: the other tabs would reveal the app's structure.
+          ...(previewMode && { display: 'none' }),
         },
         tabBarLabelStyle: { fontFamily: Fonts.sansMedium, fontSize: 11 },
         sceneStyle: { backgroundColor: Colors.cream },

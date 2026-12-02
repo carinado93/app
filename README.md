@@ -26,6 +26,14 @@ All texts (exercises, steps, gym, scenarios) live in `src/data/` and can be edit
 
 **Languages:** English and German, chosen on the first screen and changeable in Profile. Buttons and labels are in `src/i18n/ui.ts`, German content in `src/i18n/content-de.ts` (same ids as `src/data/`). When you change an English text, update the German one too.
 
+## Preview mode (for videos)
+
+Test builds (`EXPO_PUBLIC_TEST_MODE=1`, i.e. the `preview` EAS profile) have a **Preview mode** switch in Profile → test card.
+It shows only Today, the check-in and the start of a free exercise, cuts texts after their first line, hides programs,
+Learn, the AI role-play, prices and Premium content, and runs on an empty in-memory state (real data is neither shown
+nor changed). A small "Preview" watermark sits in the corner; hold it for 3 seconds to end the mode (it also ends when the
+app restarts). The public build (production profile) has no switch and ignores the setting. Code: `src/lib/preview.ts`.
+
 ## Run it
 
 ```bash

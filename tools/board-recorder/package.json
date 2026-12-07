@@ -1,0 +1,13 @@
+{
+  "name": "board-recorder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Records the board page (Playwright) and the whole screen (ffmpeg) at the same time.",
+  "scripts": {
+    "start": "node record.js",
+    "test5": "node record.js --duration 5"
+  },
+  "dependencies": {
+    "playwright": "^1.63.0"
+  }
+}

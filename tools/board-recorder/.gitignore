@@ -1,0 +1,5 @@
+# Browser profile with your login session: never commit this!
+browser-profile/
+# Finished videos
+recordings/
+node_modules/
